@@ -1,0 +1,75 @@
+---
+title: "Bitbucket Data Center merge checks: gating an AI reviewer"
+description: "Which Bitbucket Data Center merge check can actually require a named AI reviewer: minimum successful builds vs required builds vs Code Insights, and what Kodus and CodeRabbit can post on bitbucket."
+pubDate: 2026-11-29
+category: "reference"
+platform: "bitbucket"
+tags: ["bitbucket", "datacenter", "mergechecks", "codeinsights"]
+---
+
+Bitbucket Data Center ships five merge checks, and which one you enable decides whether a named tool can satisfy the gate at all. That distinction matters because two of the checks read similarly and behave differently. [Minimum successful builds](https://confluence.atlassian.com/bitbucketserver/checks-for-merging-pull-requests-776640039.html) requires a number of green builds and accepts whatever produced them. Required builds requires specific build keys to pass. If your rule is that no pull request merges until the AI reviewer has reported, only the second of those can express it, and it comes with a licensing condition and a prerequisite most teams miss on the first attempt.
+
+Data Center also has no native AI reviewer, so every tool here arrives as a third-party integration behind a gate you configure yourself. That is the setup this page covers, and it is the same shape whether you are wiring up [CodeRabbit, Kodus, PR-Agent or a self-hosted reviewer on Bitbucket DC](https://mergerequests.atlassian.com) or something internal.
+
+## The default merge checks and what each one enforces
+
+Bitbucket Data Center comes with these merge checks installed: all reviewers approve, minimum approvals, minimum successful builds, no changes-requested status, and no incomplete tasks. Settings live at project level and are inherited by every repository in the project. A repository admin either inherits the project setting or overrides it by enabling or disabling the check at repository level, and later project-level changes only propagate to repositories still set to inherit.
+
+Since Bitbucket 8.10 a project admin can restrict repository-level customization of a merge check. When that restriction is applied, any custom settings already saved at repository level for that check are deleted and the check inherits the project setting. If you have repositories that turned off a check deliberately, restricting the check at project level will quietly turn it back on for them. Worth checking before you flip that switch across a large project.
+
+None of these default checks know anything about a code review tool. Minimum approvals counts approvals from humans and bots alike, which means a reviewer that can post an approval contributes to it and a reviewer that only comments does not. No changes-requested status works the same way in reverse: a reviewer that can set a changes-requested review blocks the merge, and one that cannot leaves the check unsatisfied rather than failed.
+
+## Minimum successful builds and required builds are not the same gate
+
+The two build checks are the ones teams confuse, and the difference is whether the check knows the identity of the build.
+
+Minimum successful builds is a count. You set a number, and the pull request needs that many successful builds to merge. Any build status counts toward it. You cannot use it to require that a specific tool has run, because the check never looks at which tool reported. A team that enables it expecting to enforce "the AI reviewer passed" ends up with a gate that any CI job can satisfy.
+
+Required builds is keyed on build keys. It is available with a Bitbucket Data Center license and needs Bamboo 7.1 or later, or the Bitbucket Integration Plugin 2.0.0 or later. You enter the build key, and the format is whatever your CI tool uses. In Bamboo a project key `PROJ` with a plan key `COREBUILDS` gives you `PROJ-COREBUILDS`. In Jenkins a folder `PROJ` containing a multibranch pipeline `COREBUILDS` gives you `PROJ/COREBUILDS`. You then pick the protected target branches the check applies to, and any pull request targeting one of them needs successful builds on the latest commit.
+
+The prerequisite that catches people: before a build key becomes available to enter in that field, it has to be stored once through the [Store a build status endpoint](https://developer.atlassian.com/server/bitbucket/rest/v1000/api-group-builds-and-deployments/), and the request body must include the Parent field. Skip that and the key does not appear, which looks like the field is broken rather than the key being unregistered.
+
+| Gate mechanism | What it requires | Availability | Can it name a specific tool | Extra setup |
+| --- | --- | --- | --- | --- |
+| Minimum successful builds | A count of successful builds | Default check | No, any build counts | None |
+| Required builds | Specific build keys pass on the latest commit | Bitbucket Data Center license, Bamboo 7.1+ or Bitbucket Integration Plugin 2.0.0+ | Yes, by build key | Store the build key once with the Parent field present |
+| Code Insights merge check | A named report is present, or has a status or annotations | Default check, configured at project or repository level | Yes, by report key | The tool has to publish a Code Insights report |
+
+## Code Insights is the gate built for a review report
+
+Code Insights is the mechanism Atlassian provides for exactly this problem, and it is the one most worth understanding if you want a reviewer's verdict to block a merge. You set a merge check on a report key, and your requirements can be based on whether that specific report is present, whether it passes or fails, or whether it adds annotations of a certain severity to the diff.
+
+The annotation rule is where implementations go wrong. Annotations only block merging if they are on the diff. An annotation placed elsewhere on a changed file, or on a file that did not change, does not block the merge. A tool that posts its findings as general annotations rather than diff-anchored ones will look like it is reporting problems while the pull request merges anyway.
+
+The report itself is created with a PUT to the insights endpoint under the repository, commit and report key. The result field is PASS or FAIL. The key should be unique enough to avoid colliding with other reporters, and reverse-DNS namespacing is what the API docs recommend. One behavior to plan around: a request to replace an existing report is rejected if the authenticated user was not the creator of that report, so a rotating credential or a second bot user will fail to update a report the first one created. The API docs also note that Forge and OAuth2 apps cannot access this resource, which rules it out for an app built on that model.
+
+## What each reviewer can actually post on Data Center
+
+Getting a review comment onto a pull request is the easy part. Getting a signal the merge check will accept is the part that varies by tool, and the two tools I have read the docs for most closely land in different places.
+
+| Tool | How it authenticates on DC | Gate signal it can post | Documented limit |
+| --- | --- | --- | --- |
+| CodeRabbit | Bot user with write permission, HTTP Access Token scoped to project read and repository write, plus an OAuth consumer under Administration > Application Links redirecting to `app.coderabbit.ai/login` | The DC integration page documents review comments and bot interaction. Whether it publishes a Code Insights report on DC is not stated on that page. | No version floor is stated. Versions that reject reviewer event subscriptions cannot send reviewer transitions, so Triage review state can stay stale |
+| Kodus | API token for Cloud; on DC the base URL, username and Basic auth password. Automatic webhook creation needs the Repository admin permission | Status arrives as a comment, because Bitbucket has no reaction API. The Kody Code Review check exists on GitHub App and Forgejo only, so there is no check on DC | Bitbucket Data Center is in alpha. A push to an open pull request does not start a review |
+
+The CodeRabbit page does not set a Bitbucket Data Center version floor, and it lists no minimum version anywhere, so treat any version requirement you see quoted elsewhere as unverified. The Kodus setup page states the alpha status plainly, and the practical consequence is in the trigger rather than the review itself. On Data Center, Kodus does not subscribe to `pr:from_ref_updated`, which is the event that carries a push of new commits, so pushing to an open pull request starts nothing and someone has to comment `@kody start-review`. That changes how the tool fits a workflow more than the review output does, and it is the kind of thing worth knowing before you put it in front of a team that expects reviews to appear on their own. The [per-forge behavior comparison against CodeRabbit](https://mergerequests.dev/blog/kodus-vs-coderabbit-on-self-managed-gitlab-azure-repos-and-bitbucket-dc/) goes through the rest of the setup differences.
+
+For teams that want the reviewer itself to be the gate, the honest reading of the DC field is that Code Insights is the mechanism to build on, and you should confirm with your vendor that it publishes a report with a stable key before you design a policy around it.
+
+## Webhooks, triggers and the circuit breaker
+
+A reviewer on Data Center hears about pull requests through webhooks, and two details there affect whether reviews run at all.
+
+Securing the webhook has two supported methods. A secret token signs each request with HMAC-SHA256 and puts the result in the `X-Hub-Signature` header, which the receiver verifies by running the same HMAC over the body with the shared secret. Basic authentication is the alternative, with the credentials base64-encoded in the Authorization header. Either works, and picking the wrong one for your endpoint is a silent failure rather than an error at configuration time.
+
+The event list is narrower than it looks. Pull request events include opened, source branch updated, modified, reviewers updated, approved, unapproved, changes requested, merged, declined, deleted, and comment added, edited or deleted. A push that changes multiple branches generates a separate webhook request per branch, so a busy repository produces more delivery traffic than the event count suggests. Project-level webhooks are inherited by every repository in the project, which is convenient until a reviewer is meant to run on a subset.
+
+Circuit breaking is the one to watch. When a webhook fails five times it is considered unhealthy and skipped, starting with a 10-second window and growing from there. A reviewer whose endpoint was down for a few minutes can go quiet for longer than the outage lasted, and the pull requests in that window get no review with no error on the pull request itself. If your gate depends on a report from that reviewer, the merge check will sit unsatisfied, which is at least a visible failure rather than a silent one.
+
+## What to enable, and in what order
+
+If the goal is that no pull request merges without a review from a specific tool, the order that works is: get the tool publishing a Code Insights report with a stable key, store any build key you intend to use, then add the merge check on the report key and confirm an annotation actually blocks a merge before you roll it out. Annotations on the diff only, so test with a real finding rather than a clean pull request.
+
+If the goal is looser, minimum approvals plus no changes-requested status is enough to make a reviewer's opinion count, provided the reviewer can post an approval or set changes requested on Bitbucket. Both of those depend on the tool's API support rather than on anything you configure in the merge check.
+
+The [broader comparison of which reviewers support self-managed GitLab, Azure Repos and Bitbucket DC](https://mergerequests.dev/blog/ai-code-review-tools-on-self-managed-gitlab-azure-repos-and-bitbucket/) covers where each tool stops, and if you are budgeting the compute side as well, [what Bitbucket DC builds give an AI reviewer](https://mergerequests.dev/blog/ai-review-compute-gitlab-runners-azure-agents-bitbucket-dc-builds/) is the other half of this decision.
