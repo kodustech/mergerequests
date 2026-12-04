@@ -7,7 +7,7 @@ platform: "multi"
 tags: ["gitlab", "azuredevops", "bitbucket", "codereview"]
 faq:
   - q: "Does GitHub Copilot code review work on Azure DevOps Server?"
-    a: "No. Copilot code review for Azure Repos is documented for Azure DevOps Services only, and as of the current docs it is in limited preview. There is no Azure DevOps Server edition of the feature."
+    a: "No. Copilot code review for Azure Repos is documented for Azure DevOps Services only, and it has been generally available since 2026-11-17. There is no Azure DevOps Server edition of the feature."
   - q: "Does Bitbucket Data Center have a native AI code reviewer?"
     a: "No. Bitbucket Data Center ships no AI reviewer of its own, so review gating comes from merge checks and any bot you connect through the REST API or webhooks."
   - q: "What is the minimum self-hosted deployment for Kodus?"
@@ -30,7 +30,7 @@ GitLab has two code review features, and which one runs is decided by the seat o
 
 That seat-based routing is the kind of detail that makes a rollout look inconsistent. One developer requests a review and gets a single-pass diff read, another requests one and gets a multi-step agent that remembers what it said last time. If your team is trying to make AI review follow your own rules, the routing behaviour is part of what you are configuring, not a footnote.
 
-On Azure Repos, [Copilot code review](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews?view=azure-devops) is in limited preview and it is Azure DevOps Services only. There is no Azure DevOps Server edition. Enabling it walks down three scopes: a Project Collection Administrator turns it on for the organization, a Project Administrator can then enable it per project, and a repository owner enables it per repository unless an Enable all option is used at a higher level. Automatic reviews require a branch policy on each target branch. Usage bills through Azure Cost Management against an Azure subscription linked to the organization, and the effort level set per project or repository changes how many tokens a review burns. TFVC repositories are not supported. The [Services versus Server split per tool](https://mergerequests.dev/blog/ai-code-review-on-azure-devops-services-vs-server-per-tool/) is worth checking before you plan anything around it.
+On Azure Repos, [Copilot code review](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews?view=azure-devops) has been [generally available](https://github.blog/changelog/2026-11-17-copilot-code-review-adaptive-effort-secret-detection-and-more/) since 2026-11-17 and it is Azure DevOps Services only. There is no Azure DevOps Server edition. Enabling it walks down three scopes: a Project Collection Administrator turns it on for the organization, a Project Administrator can then enable it per project, and a repository owner enables it per repository unless an Enable all option is used at a higher level. Automatic reviews require a branch policy on each target branch. Usage bills in GitHub AI credits through Azure Cost Management against an Azure subscription linked to the organization, and the effort level set per project or repository changes how many tokens a review burns. TFVC repositories are not supported. The [Services versus Server split per tool](https://mergerequests.dev/blog/ai-code-review-on-azure-devops-services-vs-server-per-tool/) is worth checking before you plan anything around it.
 
 Bitbucket Data Center ships no AI reviewer at all. Review gating there comes from merge checks and from whatever bot you connect through the REST API and webhooks, which is the subject of [what is native on Bitbucket Data Center and what is not](https://mergerequests.dev/blog/ai-code-review-on-bitbucket-data-center-whats-native-what-isnt/).
 
@@ -42,20 +42,20 @@ Now the tools that do the reviewing for you, and the edition limits each one doc
 
 [Qodo](https://docs.qodo.ai/llms.txt) lists GitHub, GitLab, Bitbucket, Azure DevOps and Gerrit, with multi-tenant, single-tenant and on-premises deployment models. The GitLab entry splits into separate Cloud and Server install paths. Azure DevOps appears as a single entry without an edition qualifier.
 
-[PR-Agent](https://raw.githubusercontent.com/qodo-ai/pr-agent/main/README.md) is [the open-source option](https://mergerequests.dev/blog/open-source-ai-code-review-on-gitlab-azure-repos-bitbucket-dc/), and its README is blunt that it is a community-maintained legacy project that Qodo donated, now living in its own GitHub org. It covers GitHub, GitLab, Bitbucket, Azure DevOps and Gitea, and it runs as a CLI, a GitHub Action, a container, or behind a webhook. Two operational details matter on upgrade: releases from 0.34.2 onward publish under a new Docker Hub namespace while older tags stay frozen in the old one, so pinned image references need updating, and the `/help_docs` tool is disabled as of v0.36.1 pending a fix for a credential-exposure issue.
+[PR-Agent](https://github.com/The-PR-Agent/pr-agent) is [the open-source option](https://mergerequests.dev/blog/open-source-ai-code-review-on-gitlab-azure-repos-bitbucket-dc/), and its README is blunt that it is a community-maintained legacy project that Qodo donated, now living in its own GitHub org. It covers GitHub, GitLab, Bitbucket, Azure DevOps and Gitea, and it runs as a CLI, a GitHub Action, a container, or behind a webhook. Two operational details matter on upgrade: releases from 0.34.2 onward publish under a new Docker Hub namespace while older tags stay frozen in the old one, so pinned image references need updating, and the `/help_docs` tool is disabled as of v0.36.1 pending a fix for a credential-exposure issue.
 
-[Kodus](https://github.com/kodustech/kodus-ai) reviews GitHub, GitLab, Bitbucket, Azure DevOps and Forgejo, runs on your own model key on every plan, and its Community edition is free and self-hosted. The documented self-hosting floor is Docker on a VM you control with at least 2 CPU cores, 8 GB of RAM and 60 GB of free disk. Two limits are worth knowing before standardizing on it: Community caps Kody Rules at 10 and active plugins at 3, and no plan reviews a pull request with more than 2,000 changed files. Its self-host section names self-managed GitLab and Forgejo as connection targets; self-hosting against Azure DevOps Server is not stated in the README.
+[Kodus](https://github.com/kodustech/kodus-ai) reviews GitHub, GitLab, Bitbucket, Azure DevOps and Forgejo, runs on your own model key on every plan, and its Community edition is free and self-hosted. The documented self-hosting floor is Docker on a VM you control with at least 2 CPU cores, 8 GB of RAM and 60 GB of free disk. Two limits are worth knowing before standardizing on it: Community caps Kody Rules at 10 and active plugins at 3, and no plan reviews a pull request with more than 2,000 changed files. Its self-host section names self-managed GitLab and Forgejo as connection targets, its [Azure DevOps guide](https://docs.kodus.io/en/knowledge_base/how-to-set-up-ai-code-review-on-azure-devops) documents Azure DevOps Services, and Bitbucket Data Center support is [in alpha](https://docs.kodus.io/en/how_to_deploy/platforms/bitbucket/bitbucket_webhook): a push of new commits to an open pull request does not trigger a new review, so a re-review needs an `@kody start-review` comment.
 
 ## Comparison table
 
 | Tool | GitLab Self-Managed | Azure DevOps | Bitbucket Data Center | Self-hosted path |
 | - | - | - | - | - |
 | GitLab Duo (native) | Yes. Premium/Ultimate; add-on or Credits depending on which feature runs | Not available | Not available | Self-hosted models; offline flow needs 18.9+ and a pre-purchase cloud-licensing exemption |
-| GitHub Copilot code review (native) | Not available | Azure Repos, Services only, limited preview | Not available | Not available |
+| GitHub Copilot code review (native) | Not available | Azure Repos, Services only, generally available | Not available | Not available |
 | CodeRabbit | Yes, 16.x+ | Yes | Yes, with a reviewer-event caveat on older versions | Enterprise only, 500+ user seats, container image |
 | Qodo | Yes (GitLab Server install path) | Yes, edition not stated | Yes | On-premises, Kubernetes |
 | PR-Agent | Yes | Yes | Yes | Docker, CLI or webhook; open source |
-| Kodus | Yes | Yes | Yes | Community, free, Docker on a VM (2 cores / 8 GB / 60 GB) |
+| Kodus | Yes | Yes, Azure DevOps Services | Yes, in alpha | Community, free, Docker on a VM (2 cores / 8 GB / 60 GB) |
 
 ## What self-hosting costs per vendor
 
@@ -75,7 +75,7 @@ If you are on Bitbucket Data Center, the native question has no answer, so you a
 
 If you are on GitLab Self-Managed and already pay for Duo Enterprise, the native path is the cheapest to operate, and the seat-routing behaviour is the part to configure deliberately. If you are air-gapped without GPUs, GitLab's offline flow is out of reach and a BYOK containerized reviewer on a CPU VM is the workable option.
 
-If you are on Azure Repos, split by edition. On Services, Copilot code review is worth trying because it is native and the enablement path is documented, but limited preview means the feature set can change without notice. On Azure DevOps Server there is no native option, so every choice is third-party.
+If you are on Azure Repos, split by edition. On Services, Copilot code review is worth trying because it is native and generally available, with a documented enablement path. On Azure DevOps Server there is no native option, so every choice is third-party.
 
 For teams that need self-hosting without an enterprise gate, the realistic set is Kodus and PR-Agent, with CodeRabbit and Qodo behind their respective enterprise tiers. Kodus is the one in that group with a free self-hosted edition and BYOK on every plan, and the limits to weigh are the Community rule and plugin caps rather than a seat minimum. PR-Agent costs nothing but puts the operations on you, which is a fair trade if you already run your own infrastructure and would rather patch a container than sign a contract.
 
