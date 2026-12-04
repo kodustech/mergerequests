@@ -9,7 +9,7 @@ tags: ["bitbucket", "datacenter", "mergechecks", "codeinsights"]
 
 Bitbucket Data Center ships five merge checks, and which one you enable decides whether a named tool can satisfy the gate at all. That distinction matters because two of the checks read similarly and behave differently. [Minimum successful builds](https://confluence.atlassian.com/bitbucketserver/checks-for-merging-pull-requests-776640039.html) requires a number of green builds and accepts whatever produced them. Required builds requires specific build keys to pass. If your rule is that no pull request merges until the AI reviewer has reported, only the second of those can express it, and it comes with a licensing condition and a prerequisite most teams miss on the first attempt.
 
-Data Center also has no native AI reviewer, so every tool here arrives as a third-party integration behind a gate you configure yourself. That is the setup this page covers, and it is the same shape whether you are wiring up [CodeRabbit, Kodus, PR-Agent or a self-hosted reviewer on Bitbucket DC](https://mergerequests.atlassian.com) or something internal.
+Data Center also has no native AI reviewer, so every tool here arrives as a third-party integration behind a gate you configure yourself. That is the setup this page covers, and it is the same shape whether you are wiring up [CodeRabbit, Kodus, PR-Agent or a self-hosted reviewer on Bitbucket DC](https://mergerequests.dev/blog/ai-code-review-tools-on-self-managed-gitlab-azure-repos-and-bitbucket/) or something internal.
 
 ## The default merge checks and what each one enforces
 
