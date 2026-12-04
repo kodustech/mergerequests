@@ -42,7 +42,7 @@ The practical result is the same on all three. A reviewer whose trigger is "new 
 
 The default differs per tool and, in one case, per forge inside the same tool.
 
-Kodus ships `runOnDraft: true` in the sample configuration on its [general settings page](https://docs.kodus.io/en/how_to_use/code_review/configs/general.md), so a draft gets reviewed unless you turn it off, and the [review flow page](https://docs.kodus.io/en/how_to_use/code_review/flow.md) lists draft mode as a skip condition that produces the 👀 status reaction instead of a review. Forcing a pass after a skip is `@kody review --force`. One detail matters if you plan to set this in a config file: the file is ignored until `kodusConfigFileOverridesWebPreferences` is enabled at repository or directory scope, so committing `runOnDraft: false` and seeing drafts reviewed anyway is the documented opt-in, not a malfunction.
+Kodus has a Review draft pull requests setting (`runOnDraft`) on its [general settings page](https://docs.kodus.io/en/how_to_use/code_review/configs/general.md), and it is on by default, so a draft gets reviewed unless you turn it off. With the setting off, drafts are [skipped](https://docs.kodus.io/en/how_to_use/code_review/flow.md) with the status Draft PR Skipped until they are marked ready. Review commands such as `@kody start-review` ignore the setting. One detail matters if you plan to set this in a config file: the file is ignored until `kodusConfigFileOverridesWebPreferences` is enabled at repository or directory scope, so committing `runOnDraft: false` and seeing drafts reviewed anyway is the documented opt-in, not a malfunction.
 
 CodeRabbit defaults the other way. `reviews.auto_review.drafts` is `false`, and the [automatic review controls page](https://docs.coderabbit.ai/configuration/auto-review) documents label-based opt-in that still works with `enabled: false`, which means a positive label such as `review-ready` will pull a draft into review if the label is present. `ignore_title_keywords` is described as the lightest way to signal that a pull request is not ready.
 
@@ -50,7 +50,7 @@ PR-Agent is the awkward one, because the behavior is not the same on every provi
 
 | Tool | Reviews drafts by default | Lever | Documented behavior on ready |
 |---|---|---|---|
-| Kodus | Yes (`runOnDraft: true`) | Turn off in settings or `kodus-config.yml` after enabling the file override | Not stated; `@kody review --force` overrides a skip |
+| Kodus | Yes (`runOnDraft` is on by default) | Turn off in settings or `kodus-config.yml` after enabling the file override | With the setting off, drafts are skipped until marked ready; `@kody start-review` ignores the setting |
 | CodeRabbit | No (`drafts: false`) | `reviews.auto_review.drafts: true`, or a positive label | Not stated |
 | PR-Agent | No on GitHub and GitLab; no draft check on Azure DevOps and Bitbucket | `feedback_on_draft_pr` | Marking ready does not re-run `pr_commands` |
 

@@ -16,7 +16,7 @@ faq:
     a: "CodeRabbit supports GitLab 16.x and above. Its docs warn that 15.x may experience review comments not being posted or the sign-up process not working at all, and recommend upgrading the instance."
 ---
 
-CodeRabbit and Kodus both review pull requests on self-managed GitLab, Azure Repos and Bitbucket Data Center, but they get there from opposite ends of the market. CodeRabbit's self-hosted edition is an Enterprise deployment with a 500-user-seat floor, sold through sales. Kodus runs self-hosted on a free Community tier, with a paid cloud tier for teams that would rather not run the containers themselves.
+CodeRabbit and Kodus both review pull requests on self-managed GitLab, Azure Repos and Bitbucket Data Center (Kodus marks its Data Center support as [alpha](https://docs.kodus.io/en/how_to_deploy/platforms/bitbucket/bitbucket_webhook)), but they get there from opposite ends of the market. CodeRabbit's self-hosted edition is an Enterprise deployment with a 500-user-seat floor, sold through sales. Kodus runs self-hosted on a free Community tier, with a paid cloud tier for teams that would rather not run the containers themselves.
 
 That gap decides the budget conversation before any feature comparison starts. A team that cannot sign an Enterprise agreement at that seat count has only one of these two options left to evaluate. A team that already has the agreement moves on to per-forge behavior, and that is where the differences get concrete, because Azure Repos and Bitbucket Data Center do not offer the API surface that AI reviewers tend to assume they will find.
 
@@ -52,7 +52,7 @@ If you want a merge gate on Azure Repos that a bot can satisfy, the lever that s
 
 CodeRabbit's [Bitbucket Data Center guide](https://docs.coderabbit.ai/platforms/bitbucket-data-center) walks through the credentials you need before onboarding: a dedicated bot user with write access to the repositories you want reviewed, an HTTP access token for that user with project read and repository write, and an OAuth consumer with Repository Read, Repository Write and Project Admin that redirects to `app.coderabbit.ai/login`. It publishes an IP allowlist for direct connections and offers the reverse tunnel for private instances. One caveat there is worth reading twice. Bitbucket versions that reject reviewer event subscriptions cannot send reviewer transitions to CodeRabbit, so triage state can go stale even while reviews keep posting normally.
 
-Kodus documents a [Bitbucket PAT](https://docs.kodus.io/en/how_to_use/code_review/general_config/bitbucket_pat) path, and the same conditional-approval limits apply: labels are ignored on Bitbucket and there is no code history, so those conditions drop out of the approval decision rather than holding it. Suggestion copy prompts are also marked unavailable on Bitbucket in the shipped config sample.
+Kodus documents a [Bitbucket PAT](https://docs.kodus.io/en/how_to_use/code_review/general_config/bitbucket_pat) path, and the same conditional-approval limits apply: labels are ignored on Bitbucket and there is no code history, so those conditions drop out of the approval decision rather than holding it. Suggestion copy prompts are also marked unavailable on Bitbucket in the shipped config sample. Data Center support is [in alpha](https://docs.kodus.io/en/how_to_deploy/platforms/bitbucket/bitbucket_webhook): a push of new commits to an open pull request does not start a new review, so someone comments `@kody start-review`.
 
 Bitbucket Data Center is the forge where the two products look most alike, because both lean on the same primitives: a bot identity, an access token, and an OAuth consumer or webhook to receive events. What is native to the platform and what has to be bolted on is covered in more detail in [what Bitbucket Data Center offers natively for AI review](https://mergerequests.dev/blog/ai-code-review-on-bitbucket-data-center-whats-native-what-isnt/). The gap between the two vendors stays the self-host floor, not the integration.
 
@@ -66,8 +66,8 @@ Bitbucket Data Center is the forge where the two products look most alike, becau
 | Model and key | BYOK on every plan | Bring your own model for the self-hosted agent |
 | GitLab self-managed | OAuth or token; group access token gives a bot identity | GitLab 16.x and above; 15.x may not post comments |
 | Azure Repos authentication | PAT with a documented scope list | PAT or Microsoft Entra service principal, admin-only setup |
-| Bitbucket DC authentication | PAT | Bot user, HTTP access token, OAuth consumer |
-| Status signal on Azure Repos and Bitbucket | Status emoji posted as a comment (no reaction API) | Not stated on the platform integration pages |
+| Bitbucket DC authentication | PAT; Data Center support in alpha | Bot user, HTTP access token, OAuth consumer |
+| Status signal on Azure Repos and Bitbucket | Status emoji posted as a comment (no reaction API) | Commit status on Azure DevOps, which a status check policy cannot use |
 | Label-based approval conditions on Azure Repos | Not available; every PR held for a person | Not stated |
 | Cloud tier price | Teams at $10 per active developer per month, BYOK | [Essentials $24, Team $48, Advanced $72 per user per month](https://www.coderabbit.ai/pricing) |
 
@@ -77,6 +77,6 @@ If you are on self-managed GitLab, Azure Repos or Bitbucket Data Center and cann
 
 If the organization already has the Enterprise agreement, the floor stops mattering and the per-forge details decide. CodeRabbit's GitLab 16.x requirement is a hard blocker for a team still on 15.x, and the reverse tunnel is the cleaner answer for an instance that cannot accept inbound connections at all. Kodus's published install is easier to try, and easier to get wrong in the same places every self-hosted reviewer gets wrong, which is the webhook path and the worker role.
 
-On Azure Repos, be careful with any claim that a bot approval is gating a merge. Kodus's own docs are explicit that labels cannot drive conditional approval there and every PR ends up held for a person, and the platform has no reaction API for status. CodeRabbit's Azure page covers authentication and permissions rather than review state, so treat status behavior there as something to verify on your own organization before you build a policy on top of it.
+On Azure Repos, be careful with any claim that a bot approval is gating a merge. Kodus's own docs are explicit that labels cannot drive conditional approval there and every PR ends up held for a person, and the platform has no reaction API for status. CodeRabbit [posts its review on Azure DevOps](https://docs.coderabbit.ai/platforms/azure-devops) as a commit status, not a pull request status, so a status check policy cannot be built on top of it.
 
 Bitbucket Data Center is the closest call of the three. Both vendors need a bot identity and a token, both have a private-network path, and both lose label-driven approval conditions on that forge. If Bitbucket DC is the only forge in scope, pick on the self-host floor and on who operates the deployment, because the integration work is nearly identical.

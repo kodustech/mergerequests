@@ -18,7 +18,7 @@ faq:
 
 If your forge is GitLab Self-Managed, Azure Repos, or Bitbucket Data Center, there are two open source AI code review projects that will run inside infrastructure you control: PR-Agent and Kodus. Everything else with a self-hosted option is a commercial product attached to a contract and a seat floor, which is a different kind of purchase.
 
-Both of them review pull requests on all three forges, both let you point the model layer at a provider you already pay, and both can run with no outbound internet if you host the model too. What separates them is the license and which features survive on each provider.
+Both of them review pull requests on all three forges (Kodus support for Bitbucket Data Center is [in alpha](https://docs.kodus.io/en/how_to_deploy/platforms/bitbucket/bitbucket_webhook)), both let you point the model layer at a provider you already pay, and both can run with no outbound internet if you host the model too. What separates them is the license and which features survive on each provider.
 
 ## License and provider coverage are separate questions
 
@@ -61,13 +61,13 @@ For a team on Azure DevOps Server that is the deciding line, since there is no d
 | License | MIT, held by the project | AGPL-3.0 core, enterprise-licensed `.ee.` files | Proprietary | Proprietary |
 | Self-hosted path | CLI, Docker, webhook, CI pipeline | Docker on a VM you control | Container image, Enterprise plan only | Contract, per provider |
 | GitLab Self-Managed | Yes | Yes | Yes | Yes, air-gapped documented |
-| Azure Repos | Yes per the provider matrix (Services and Server not split) | Yes, provider list does not split editions | Listed as Azure DevOps, edition not qualified | Cloud only, no on-premises entry |
-| Bitbucket Data Center | Yes | Yes | Yes | Yes, air-gapped documented |
+| Azure Repos | Yes per the provider matrix (Services and Server not split) | Azure DevOps Services documented; Server not documented | Listed as Azure DevOps, edition not qualified | Cloud only, no on-premises entry |
+| Bitbucket Data Center | Yes | Yes, in alpha | Yes | Yes, air-gapped documented |
 | Air-gapped | Yes, with a self-hosted model | Yes, with a self-hosted model | Private-network option via reverse tunnel | Documented for GitHub Enterprise, GitLab SM, Bitbucket DC, Gerrit |
 | Cost | None | Community free, Teams 10 dollars per active dev per month | Enterprise contract | Contract |
 | Documented limits | Per-provider feature gaps in the matrix | 10 Kody Rules and 3 plugins on Community, 2,000 changed files | 500+ user seats | Not stated in the deployment table |
 
-Neither PR-Agent nor Kodus splits Azure DevOps Services from Azure DevOps Server in its provider list, so if you run Server, treat the Azure DevOps row as needing a direct test rather than a documentation check.
+PR-Agent does not split Azure DevOps Services from Azure DevOps Server in its provider list, and the [Kodus Azure DevOps guide](https://docs.kodus.io/en/knowledge_base/how-to-set-up-ai-code-review-on-azure-devops) documents Services only, so if you run Server, treat the Azure DevOps row as needing a direct test rather than a documentation check.
 
 ## What GitLab ships itself, and what running it offline takes
 

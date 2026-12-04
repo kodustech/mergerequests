@@ -18,7 +18,7 @@ faq:
     a: "Yes. A draft PR suppresses build validation policies, disables voting, and skips auto-adding required reviewers, so any gate wired to those mechanisms is simply absent until the PR is published and policies are evaluated again."
 ---
 
-Reducing review time with an AI reviewer is mostly not about the model. It is about six configuration decisions, and each of the three forges on this beat implements them differently. On GitLab both code review features run on GitLab.com, Self-Managed and Dedicated, but they are gated by different add-ons. On Azure Repos Copilot code review runs on Services only, in limited preview, and requires Azure Pipelines. Bitbucket Data Center has no native AI reviewer at all, so review time is set by merge checks and whatever bot you wire in through the REST API.
+Reducing review time with an AI reviewer is mostly not about the model. It is about six configuration decisions, and each of the three forges on this beat implements them differently. On GitLab both code review features run on GitLab.com, Self-Managed and Dedicated, but they are gated by different add-ons. On Azure Repos Copilot code review runs on Services only, generally available since 2026-11-17, and requires Azure Pipelines. Bitbucket Data Center has no native AI reviewer at all, so review time is set by merge checks and whatever bot you wire in through the REST API.
 
 The levers are the same everywhere. When the review starts, which files it reads, whether it runs on a draft, whether a finding actually blocks the merge, whether a new push triggers a new review, and how much effort each review is allowed to spend. Below is what each forge documents for those six, and where the defaults work against you.
 
@@ -51,9 +51,9 @@ For teams on self-managed GitLab with their own rules, that combination is the o
 
 On large merge requests, GitLab Duo Code Review sends the diffs plus the original contents of changed files, and if that request fails it retries without the file contents. The retry shrinks the prompt and also shrinks the context, so comments can be less specific. If the retry fails too, you get a generic error message. Splitting large merge requests and excluding irrelevant files is the documented mitigation. I covered the general problem in [what GitLab, Azure DevOps and Bitbucket hide in large PRs](https://mergerequests.dev/blog/what-gitlab-azure-devops-and-bitbucket-hide-in-large-prs/).
 
-## Azure Repos: Copilot code review is Services-only and preview-gated
+## Azure Repos: Copilot code review is Services-only
 
-[GitHub Copilot code review for Azure Repos](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews) is in limited preview and applies to Azure DevOps Services. A Project Collection Administrator enables it for the organization, a Project Administrator manages project defaults, and a repository owner turns it on per repository. Individual users also opt in through Preview features unless an administrator enables it for everyone.
+[GitHub Copilot code review for Azure Repos](https://learn.microsoft.com/en-us/azure/devops/repos/git/copilot-code-reviews) has been [generally available](https://github.blog/changelog/2026-11-17-copilot-code-review-adaptive-effort-secret-detection-and-more/) since 2026-11-17 and applies to Azure DevOps Services. A Project Collection Administrator enables it for the organization, a Project Administrator manages project defaults, and a repository owner turns it on per repository. Individual users also opt in through Preview features unless an administrator enables it for everyone.
 
 Two constraints change the plan more than anything else in that page. Copilot code review requires Azure Pipelines, and self-hosted agent pools and Managed DevOps Pools are not supported. For a team whose pipelines run entirely on self-hosted agents, the feature is not a smaller version of itself, it is unavailable. The second is that automatic review is not part of enablement. It is a separate branch policy, **Automatically request Copilot code review**, that you set per target branch. Enabling the feature makes it available; the policy is what makes it run without a manual request.
 
@@ -87,7 +87,7 @@ If you want a native reviewer on Bitbucket Data Center, or a self-hosted one on 
 
 | | GitLab | Azure Repos | Bitbucket Data Center |
 |---|---|---|---|
-| Native AI reviewer | Duo Code Review (Duo Enterprise add-on) or Code Review Flow (GitLab Credits) | Copilot code review, limited preview | None |
+| Native AI reviewer | Duo Code Review (Duo Enterprise add-on) or Code Review Flow (GitLab Credits) | Copilot code review, generally available | None |
 | Edition scope | GitLab.com, Self-Managed, Dedicated | Services only | n/a |
 | Automatic review | Project setting since 18.0; group/instance 18.4+ | Separate branch policy per target branch | n/a |
 | Self-hosted execution | Code Review Flow needs a runner with the `gitlab--duo` tag | Requires Azure Pipelines; self-hosted agent pools not supported | n/a |
@@ -100,6 +100,6 @@ If you want a native reviewer on Bitbucket Data Center, or a self-hosted one on 
 
 Two of these three forges let you build a real gate for an AI reviewer, and one makes it awkward. On Azure Repos the status check policy is a first-class blocking object and the draft-PR behavior is the thing most likely to surprise you, because a gate you configured can be absent without any error. On GitLab the gate exists but the AI reviewer's own approval does not count toward required approvals, so the check that holds the merge is the status check, not the bot's verdict. On Bitbucket Data Center the finding and the gate are the same object, which is simpler to reason about and much more sensitive to where a line anchor lands.
 
-If you are on Bitbucket Data Center or Azure DevOps Server, no native option is on the table, and the honest comparison is between CodeRabbit's Enterprise-only self-hosted path, Qodo's Kubernetes deployment, and Kodus's open-source self-hosting with your own keys. Those are different shapes of commitment: a seat threshold, a Kubernetes platform, or a VM and a ruleset budget. Which one fits depends less on review quality than on what your team already runs and how much of the configuration you are willing to own.
+If you are on Bitbucket Data Center or Azure DevOps Server, no native option is on the table, and the honest comparison is between CodeRabbit's Enterprise-only self-hosted path, Qodo's Kubernetes deployment, and Kodus's open-source self-hosting with your own keys (Kodus documents Azure DevOps Services, and its Bitbucket Data Center support is [in alpha](https://docs.kodus.io/en/how_to_deploy/platforms/bitbucket/bitbucket_webhook)). Those are different shapes of commitment: a seat threshold, a Kubernetes platform, or a VM and a ruleset budget. Which one fits depends less on review quality than on what your team already runs and how much of the configuration you are willing to own.
 
 For the effort lever, the default should be the cheap end. Raise review effort on the repositories where diffs are riskier, and [measure the change in review latency](https://mergerequests.dev/blog/measuring-review-time-on-gitlab-azure-repos-and-bitbucket-dc/) and cost rather than assuming a heavier review is a better one. A reviewer that runs on every push at the highest effort level and posts findings nobody can merge-block with is just a slower comment feed.
