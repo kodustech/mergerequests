@@ -104,7 +104,7 @@ GitLab Duo can approve a merge request when it finds nothing to comment on, and 
 
 Duo's native review covers one thing well: the merge request in front of it, with instructions you maintain in the repository. It does not cover policy you want evaluated as a rule with a pass or fail, and the credits model meters the agentic path per review.
 
-Tools that run inside your own network fill different parts of that gap, and they do not all have the same deployment shape:
+[Tools that run inside your own network](https://mergerequests.dev/blog/best-ai-code-review-tools-for-a-team-on-gitlab/) fill different parts of that gap, and they do not all have the same deployment shape:
 
 | Tool | Self-managed deployment | Notable constraint |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ For an instance that already has GitLab runners, PR-Agent is the cheaper startin
 
 ## What to check before you turn either feature on
 
-Work out which of the two features your team will actually get before you promise anyone an agentic reviewer. If your project owners all hold Duo Enterprise seats, the default sends every review to the non-agentic feature, and you will need to override that setting to get cross-file context. If they do not hold Enterprise seats, reviews run through Code Review Flow and consume credits billed to the namespace, which means someone needs to own the usage caps.
+Work out which of the two features your team will actually get before you promise anyone an agentic reviewer. If your project owners all hold Duo Enterprise seats, the default sends every review to the non-agentic feature, and you will need to override that setting to get [cross-file context](https://mergerequests.dev/blog/code-search-per-forge-gitlab-azure-repos-and-bitbucket-dc/). If they do not hold Enterprise seats, reviews run through Code Review Flow and consume credits billed to the namespace, which means someone needs to own the usage caps.
 
 Then check the plumbing. A `gitlab--duo` tagged runner with a Docker-capable executor has to exist for the agentic path, `agent-config.yml` has to be on the default branch for any of its settings to apply, and both timeouts need to be sized for the largest merge requests your team actually opens. Those are the three things that turn a documented feature into a review that posts.
 

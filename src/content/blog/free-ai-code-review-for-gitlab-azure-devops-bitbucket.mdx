@@ -20,7 +20,7 @@ Most free AI code review options assume the code lives on GitHub. On GitLab Self
 
 ## What free means for a self-managed forge
 
-Self-hosted open source is the dependable category. You run the tool, it reads a git diff, and the only external dependency is a model endpoint you already control. That works behind a firewall because nothing outside has to reach into your forge.
+[Self-hosted open source](https://mergerequests.dev/blog/open-source-ai-code-review-on-gitlab-azure-repos-bitbucket-dc/) is the dependable category. You run the tool, it reads a git diff, and the only external dependency is a model endpoint you already control. That works behind a firewall because nothing outside has to reach into your forge.
 
 A hosted tool's free tier sits at the other end, and its shape moves. CodeRabbit's [current pricing page](https://www.coderabbit.ai/pricing) lists Essentials at $24 per developer per month billed annually, Team at $48, Advanced at $72, and a custom Enterprise tier, with a 14-day trial on all of them. No free plan appears on that page, and self-hosting is listed as an Enterprise feature. A recommendation that starts with "it's free" ends, for a GitLab Self-Managed team, on a trial and then on a sales call.
 
@@ -62,7 +62,7 @@ Connecting it to a self-managed forge is where the free tier gets plainer. The q
 
 ## The hosted free tiers, measured against self-managed editions
 
-CodeRabbit and Qodo are the two hosted tools most often recommended to teams asking this question, and neither free path is shaped for a self-managed forge. CodeRabbit's pricing page carries no free plan, only the 14-day trial, and separately lists per-developer hourly review limits that rise by tier, with usage-based reviews at $0.25 per reviewed file past the included allowance. Qodo's free offering for open-source projects is described on the PR-Agent README as a distinct product from the open-source agent, and it is aimed at public projects.
+CodeRabbit and Qodo are the two hosted tools most often recommended to teams asking this question, and neither free path is shaped for a self-managed forge. CodeRabbit's pricing page carries no free plan, only the 14-day trial, and separately lists per-developer hourly review limits that rise by tier, with usage-based reviews at $0.25 per reviewed file past the included allowance. Qodo's free offering for open-source projects is described on the PR-Agent README as a distinct product from the open-source agent, and it is aimed at public projects. Greptile has a similar gap, since its self-managed GitLab and Bitbucket Data Center connections need an Enterprise contract, as the [Greptile alternatives for self-managed forges](https://mergerequests.dev/blog/greptile-alternatives-on-gitlab-azure-repos-and-bitbucket-dc/) lay out.
 
 For the on-prem side of both vendors, what they document differs by forge and edition, and the [per-docs comparison of CodeRabbit and Qodo for self-hosted deployments](https://mergerequests.dev/blog/self-hosted-ai-code-review-coderabbit-and-qodo-per-their-docs/) is where that belongs. The short version for this page is that self-managed coverage is an enterprise arrangement in both cases, which is exactly why the free routes above exist.
 
