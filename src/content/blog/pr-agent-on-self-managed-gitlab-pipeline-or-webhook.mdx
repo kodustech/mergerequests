@@ -1,26 +1,31 @@
 ---
-title: "PR-Agent on self-managed GitLab: pipeline or webhook?"
-description: "PR-Agent on self-managed GitLab: pipeline mode vs webhook server, comment events, CI_SERVER_FQDN, auth types."
+title: "PR-Agent on self-managed GitLab: pipeline or webhook server"
+description: "PR-Agent on self-managed GitLab: when the CI job is enough, when you need the webhook server, plus CI_SERVER_FQDN, auth_type and self-signed certs."
 pubDate: 2026-09-14
+updatedDate: 2026-12-04
 category: "guide"
 platform: "gitlab"
-tags: []
+tags: ["gitlab", "selfmanaged", "codereview", "pragent"]
 faq:
   - q: "Should I run PR-Agent in pipeline mode or as a webhook server on self-managed GitLab?"
-    a: "Pipeline mode is enough if you just want describe, review and improve to fire automatically on every merge request. Switch to the webhook server if your team wants to type /review or /improve into a merge request comment, since pipeline mode does not receive GitLab comment events at all."
-  - q: "Why is $CI_SERVER_FQDN missing on my self-managed GitLab instance?"
-    a: "That variable is only available from GitLab 16.10 onward. On an older self-managed release, combine $CI_SERVER_HOST and $CI_SERVER_PORT instead, and check your instance version before copying the job as-is."
-  - q: "Is it safe to set gitlab__SSL_VERIFY=false for a self-signed certificate?"
-    a: "The vendor docs warn against it. For an on-prem GitLab instance using a self-signed CA cert, point gitlab__SSL_VERIFY at the custom CA bundle instead, using the $CI_SERVER_TLS_CA_FILE variable GitLab already exposes for this."
-  - q: "Can PR-Agent skip merge requests opened by dependency bots like Dependabot or Renovate?"
-    a: "Yes, with a higher-priority when: never rule that matches the source branch name pattern. Filtering on $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME is more reliable than $GITLAB_USER_LOGIN, since that variable reflects whoever started the pipeline and can change on a manual run."
+    a: "Pipeline mode is enough if you want PR-Agent to run automatically on every merge request pipeline. Run the webhook server if your team wants to type /review or other commands into merge request comments, because pipeline mode does not receive GitLab comment events."
+  - q: "Why is $CI_SERVER_FQDN empty on my self-managed GitLab instance?"
+    a: "The variable exists from GitLab 16.10 onward. On an older release, build the URL from $CI_SERVER_HOST and $CI_SERVER_PORT, or use $CI_SERVER_URL, which already includes the protocol and port."
+  - q: "How do I run PR-Agent against a GitLab instance with a self-signed certificate?"
+    a: "Set gitlab__SSL_VERIFY to the path of your CA bundle, which in a pipeline can be $CI_SERVER_TLS_CA_FILE when the runner has tls-ca-file configured. That setting only covers GitLab API calls, so also export SSL_CERT_FILE and REQUESTS_CA_BUNDLE if model calls or git clone go through the same custom CA."
+  - q: "Do I still need the improve step in the GitLab pipeline?"
+    a: "Not on v0.51.0 or later, where /improve runs /review, so keeping both steps reviews the same merge request twice. Releases up to v0.50.0 still treat them as separate commands."
+  - q: "Which token header does PR-Agent use for GitLab?"
+    a: "The default auth_type is oauth_token, which sends the token as Authorization: Bearer. Set auth_type to private_token to use the PRIVATE-TOKEN header. Both work on GitLab.com and self-managed instances."
 ---
 
-PR-Agent on a self-managed GitLab instance runs in one of two shapes: as a job inside your GitLab pipeline, or as a separate webhook server. The choice is mostly about whether you need `/review` and `/improve` commands from merge request comments.
+PR-Agent runs on self-managed GitLab in two shapes: as a job in your `.gitlab-ci.yml`, or as a webhook server you build and host. Pick the pipeline job if PR-Agent only needs to run automatically when a merge request pipeline starts, and pick the webhook server if people will type `/review` or `/describe` into merge request comments, because [pipeline mode does not receive GitLab comment events](https://docs.pr-agent.ai/installation/gitlab/#run-as-a-gitlab-pipeline). Either way, PR-Agent [requires GitLab 15.7 or later](https://docs.pr-agent.ai/installation/gitlab/#merge-request-diff-limits).
 
-## Pipeline mode: the CI job that runs automatically
+The project lives at [github.com/The-PR-Agent/pr-agent](https://github.com/The-PR-Agent/pr-agent) under the MIT license, and the old `qodo-ai/pr-agent` address redirects there. Its latest release is [v0.51.0, published on 30 November 2026](https://github.com/The-PR-Agent/pr-agent/releases/tag/v0.51.0).
 
-You add a `pr_agent` job in `.gitlab-ci.yml`. It uses the pre-built `pragent/pr-agent` Docker image and reads `CI_` variables GitLab injects into the pipeline. The job here is from the vendor's GitLab Integration page (docs.pr-agent.ai, read 2026-09-14):
+## Pipeline mode runs on merge request pipelines and ignores comments
+
+Pipeline mode is a CI job that uses the pre-built `pragent/pr-agent` Docker image and reads the `CI_` variables GitLab injects into every job. This is the [reference pipeline job](https://docs.pr-agent.ai/installation/gitlab/#step-1-configure-the-pipeline) without its final `improve` step:
 
 ```yaml
 stages:
@@ -42,22 +47,62 @@ pr_agent_job:
     - export openai__key=$OPENAI_KEY
     - python -m pr_agent.cli --pr_url="$MR_URL" describe
     - python -m pr_agent.cli --pr_url="$MR_URL" review
-    - python -m pr_agent.cli --pr_url="$MR_URL" improve
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 ```
 
-Pipeline mode runs the configured commands automatically when GitLab creates a merge request pipeline. Per the docs, it does NOT receive GitLab comment events. If you want `/review` or `/improve` typed into a merge request comment, you deploy the webhook server instead and enable the Comments webhook trigger.
+Since [v0.51.0, `/improve` runs `/review`](https://github.com/The-PR-Agent/pr-agent/releases/tag/v0.51.0), so with the `latest` image an `improve` step reviews the same merge request twice, and [removing it](https://docs.pr-agent.ai/installation/gitlab/#step-1-configure-the-pipeline) avoids the duplicate. If you pin a release up to v0.50.0, add `python -m pr_agent.cli --pr_url="$MR_URL" improve` back, because there it produces separate code suggestions.
 
-## Two version gaps that bite on self-managed GitLab
+The same release made the [CLI exit with code 1 when a command fails](https://github.com/The-PR-Agent/pr-agent/releases/tag/v0.51.0). A job that used to pass after a failed review now fails the pipeline. Add [`allow_failure: true`](https://docs.gitlab.com/ci/yaml/#allow_failure) to the job if PR-Agent should never block a merge request pipeline.
 
-`$CI_SERVER_FQDN` is only available from GitLab 16.10. On an older self-managed release the variable is absent; the vendor docs suggest combining `$CI_SERVER_HOST` and `$CI_SERVER_PORT` instead. Check your instance version before copying the job.
+The job runs whenever GitLab creates a merge request pipeline, which includes [opening the merge request and pushing new commits to its source branch](https://docs.pr-agent.ai/installation/gitlab/#step-1-configure-the-pipeline). It costs one runner slot per run, so the [runner capacity on your instance](https://mergerequests.dev/blog/ai-review-compute-gitlab-runners-azure-agents-bitbucket-dc-builds/) is the limit to watch on a busy repository.
 
-`gitlab__SSL_VERIFY` points at a custom CA bundle. GitLab exposes `$CI_SERVER_TLS_CA_FILE` for exactly this. The docs warn that setting `gitlab__SSL_VERIFY=false` is not recommended. Self-signed CA certs in an on-prem GitLab instance, which you are running with SSL_VERIFY disabled because GitLab uses a self-signed cert, is the case this flag exists for.
+## The webhook server is what answers commands in comments
+
+To let people trigger PR-Agent from a merge request comment, you run the webhook server and register it as a project webhook. The [webhook server setup](https://docs.pr-agent.ai/installation/gitlab/#run-a-gitlab-webhook-server) comes down to these steps:
+
+1. Create a GitLab user for the bot with the Developer role on the group or project. Reporter is enough to post `/review` and `/improve` comments, but `/describe` needs Developer to update the merge request description.
+2. Generate a personal access token for that user with the `api` scope, and a random shared secret for the webhook.
+3. Build the image from the repository with `docker build . -t pr-agent:gitlab_webhook --target gitlab_webhook -f docker/Dockerfile`.
+4. Run it with `CONFIG__GIT_PROVIDER=gitlab`, `GITLAB__PERSONAL_ACCESS_TOKEN`, `GITLAB__SHARED_SECRET`, `GITLAB__URL` set to your instance and your model key. Pass secrets as environment variables or a mounted `.secrets.toml`, never baked into the image.
+5. Add a project webhook pointing at `https://your-pr-agent-host/webhook`, with the shared secret as the secret token and the **Comments** and **Merge request events** triggers enabled. The separate push trigger isn't needed.
+
+The server runs under gunicorn with several worker processes, so check the [`GUNICORN_WORKERS` and `GUNICORN_MAX_WORKERS` settings](https://docs.pr-agent.ai/installation/gitlab/#run-a-gitlab-webhook-server) before you set a memory limit on the container. You can also deploy the same server as an AWS Lambda function with [per-project secrets in AWS Secrets Manager](https://docs.pr-agent.ai/installation/gitlab/#using-aws-secrets-manager).
+
+## CI_SERVER_FQDN needs GitLab 16.10 or later
+
+The pipeline job builds `gitlab__url` from `$CI_SERVER_FQDN`, which is [only available from GitLab 16.10](https://docs.pr-agent.ai/installation/gitlab/#step-2-configure-cicd-variables). On an older self-managed release the variable is empty, the URL comes out as `https://`, and PR-Agent can't reach the API.
+
+On those versions, combine [`$CI_SERVER_HOST` and `$CI_SERVER_PORT`](https://docs.gitlab.com/ci/variables/predefined_variables/), or use `$CI_SERVER_URL`, which GitLab defines as the base URL of the instance including protocol and port:
+
+```yaml
+    - export gitlab__url=$CI_SERVER_URL
+```
+
+## PR-Agent sends the GitLab token as a Bearer or PRIVATE-TOKEN header
+
+PR-Agent's GitLab client sends the token in one of two ways, set by `auth_type`. The default, `oauth_token`, sends it as `Authorization: Bearer`, and `private_token` sends it in the `PRIVATE-TOKEN` header, and [both work on GitLab.com and self-managed instances](https://docs.pr-agent.ai/installation/gitlab/#run-a-gitlab-webhook-server). Any other value makes the client [raise an error at startup](https://github.com/The-PR-Agent/pr-agent/blob/main/pr_agent/git_providers/gitlab_provider.py). On the GitLab side, the REST API [accepts personal, project and group access tokens in either header](https://docs.gitlab.com/api/rest/authentication/), with `PRIVATE-TOKEN` as the recommended one.
+
+In pipeline mode, the token and the model key go in as masked CI/CD variables (`GITLAB_PERSONAL_ACCESS_TOKEN` and `OPENAI_KEY` in the job above). If your base branches aren't protected, don't mark those variables as protected, or [the pipeline won't have access to them](https://docs.pr-agent.ai/installation/gitlab/#step-2-configure-cicd-variables). For the webhook server, set `GITLAB__AUTH_TYPE` next to the other variables. If the token expires on a schedule, the [credential rules per forge](https://mergerequests.dev/blog/ai-code-review-credentials-by-forge-what-expires-in-2026/) explain what to plan for.
+
+## Self-signed certificates: point gitlab__SSL_VERIFY at your CA bundle
+
+For a GitLab instance that uses a certificate from a private or self-signed CA, set `gitlab__SSL_VERIFY` to the path of that CA bundle. In a pipeline, that path is [`$CI_SERVER_TLS_CA_FILE`](https://docs.gitlab.com/ci/variables/predefined_variables/), which GitLab sets when `tls-ca-file` is configured in the runner settings. Setting it to `false` turns verification off, which is [not recommended](https://docs.pr-agent.ai/installation/gitlab/#step-2-configure-cicd-variables).
+
+`gitlab__SSL_VERIFY` reaches only the python-gitlab client that calls the GitLab API. It [doesn't affect model calls or git clone](https://docs.pr-agent.ai/usage-guide/custom_ca_and_self_signed_certificates/). If those also go through the private CA, for example behind a TLS-inspecting proxy, export `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `GIT_SSL_CAINFO` pointing at the same PEM file, and set `disable_aiohttp = true` under `[litellm]` so LiteLLM uses httpx, which reads `SSL_CERT_FILE`. PR-Agent's git clone takes the first of the three that is set, and `GIT_SSL_CAINFO` is read by git alone. In the pipeline job, that adds four lines to `script`:
+
+```yaml
+    - export gitlab__SSL_VERIFY=$CI_SERVER_TLS_CA_FILE
+    - export SSL_CERT_FILE=$CI_SERVER_TLS_CA_FILE
+    - export REQUESTS_CA_BUNDLE=$CI_SERVER_TLS_CA_FILE
+    - export GIT_SSL_CAINFO=$CI_SERVER_TLS_CA_FILE
+```
+
+The `[litellm]` setting is read once at startup, so it goes in `.secrets.toml` or the runner environment, never in a per-command override.
 
 ## Feeding CI artifacts into the review
 
-A file a previous job produced, like a test report or a SAST output, can be handed to `/review`, `/describe` and `/improve`. Save it as a job artifact, make the PR-Agent job depend on it with `needs:`, and point PR-Agent at it:
+A file an earlier job produced, such as a test report, a coverage summary or a SAST result, can be passed to [`/review`, `/describe` and `/ask` as extra context](https://docs.pr-agent.ai/installation/gitlab/#ci-artifact-context). Save it as a job artifact, make the PR-Agent job depend on that job with `needs:`, and give PR-Agent the full path, since the job runs from `/app`:
 
 ```yaml
 pr_agent_job:
@@ -73,25 +118,29 @@ pr_agent_job:
     - python -m pr_agent.cli --pr_url="$MR_URL" review
 ```
 
-Setting `ARTIFACT_PATH` turns the feature on by itself. The knobs for which tools receive the context, the label, and the size limit are the `[artifacts]` settings the docs describe for the GitHub Action, and they apply to the CLI the same way.
+Setting `ARTIFACT_PATH` turns the feature on by itself. The remaining settings (which commands receive the context, the label and the size limit) live in the [`[artifacts]` configuration section](https://docs.pr-agent.ai/installation/github/#ci-artifact-context), and they apply to the CLI in the same way.
 
 ## Skipping dependency-bot merge requests
 
-Dependency update bots use predictable source branch prefixes. Add a higher-priority `when: never` rule before the general merge request rule:
+Dependency bots use predictable source branch prefixes, so a higher-priority `when: never` rule placed before the general merge request rule [skips their merge requests](https://docs.pr-agent.ai/installation/gitlab/#ignore-bot-created-merge-requests):
 
 ```yaml
-rules:
-  - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^(dependabot|renovate)\//'
-    when: never
-  - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^(dependabot|renovate)\//'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 ```
 
-Filtering on `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` is more reliable than `GITLAB_USER_LOGIN`, because that variable identifies whoever started the pipeline and can change on a manual run. The webhook server applies an equivalent filter through a repository-level `.pr_agent.toml` file with `ignore_pr_source_branches`.
+Filter on the branch name. `GITLAB_USER_LOGIN` is [the user who started the pipeline, or who started the job in a manual job](https://docs.gitlab.com/ci/variables/predefined_variables/), so it changes as soon as someone reruns the pipeline by hand. The webhook server applies the same filter to automatic events through a repository-level `.pr_agent.toml` with `ignore_pr_source_branches = ["^(dependabot|renovate)/"]` under `[config]`, and the [full list of ignore filters](https://docs.pr-agent.ai/usage-guide/additional_configurations/#ignoring-automatic-commands-in-prs) covers titles, labels and authors too.
 
-## Auth, and choosing pipeline mode over the webhook server
+## What changes on Azure DevOps
 
-Pipeline mode takes `GITLAB_PERSONAL_ACCESS_TOKEN` and `OPENAI_KEY` as masked CI variables. If your base branches are not protected, do not mark the variables as protected, or the pipeline will not have access to them.
+The pipeline and webhook split carries over to Azure DevOps, with three differences that catch GitLab users. Azure Repos Git [ignores YAML `pr:` triggers](https://docs.pr-agent.ai/installation/azure/), so the PR-Agent pipeline runs through a Build Validation branch policy on the target branch. Azure Pipelines can't trigger from pull request comments, so slash commands need the webhook server behind an Azure DevOps service hook, using "Pull request commented on" with API v2.0. Authentication is a PAT or `DefaultAzureCredential` (managed identity or service principal), and the webhook requires Basic authentication credentials set on both sides.
 
-Prefer the webhook server when your team drives review from comments. Prefer pipeline mode when you just want describe, review and improve to fire automatically on every merge request with no separate service to run.
+The [PR-Agent guide for Azure DevOps pipelines, branch policies and webhooks](https://mergerequests.dev/blog/pr-agent-on-azure-devops-pipelines-branch-policies-webhooks/) walks through each of these.
 
-The GitLab Integration page is at docs.pr-agent.ai. Facts above were read from it directly on 2026-09-14.
+## What changes on Bitbucket
+
+On Bitbucket Cloud, PR-Agent runs as a [Bitbucket Pipelines step on every pull request](https://docs.pr-agent.ai/installation/bitbucket/), and comments on a pull request aren't supported in that mode. Authentication is `BITBUCKET__AUTH_TYPE` set to `bearer` (the default, with a repository access token) or `basic`.
+
+Bitbucket Server and Data Center use a separate `bitbucket_server` provider with an HTTP access token from a service account. You can run it from the CLI against a pull request URL, or as a webhook server that verifies a required webhook secret and listens for the "Pull Request Opened" event. The [overview of PR-Agent on GitLab, Azure DevOps and Bitbucket](https://mergerequests.dev/blog/pr-agent-on-gitlab-azure-devops-bitbucket-the-self-hosted-code-review-option/) covers the supported providers, deployment options and model choices across all three forges.

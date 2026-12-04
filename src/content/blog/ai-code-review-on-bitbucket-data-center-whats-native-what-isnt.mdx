@@ -1,50 +1,81 @@
 ---
-title: "AI code review on Bitbucket Data Center: what's native, what isn't"
-description: "Bitbucket's native AI review (Rovo) is Cloud-only. On Bitbucket Data Center there is no documented native AI code review; here's what you can wire up."
+title: "AI code review on Bitbucket Data Center: native vs third-party"
+description: "AI code review on Bitbucket Data Center has no native option. What Atlassian ships, the hooks a reviewer uses and which tools support DC."
 pubDate: 2026-09-17
-updatedDate: 2026-10-22
+updatedDate: 2026-12-04
 category: "guide"
 platform: "bitbucket"
 tags: ["bitbucket", "datacenter", "rovo", "aicodereview"]
 faq:
   - q: "Is there native AI code review on Bitbucket Data Center?"
-    a: "No. Atlassian's Bitbucket AI page scopes Rovo and AI-assisted code review to Standard, Premium, or Enterprise Cloud plans, and the Bitbucket Server/Data Center documentation has no matching page for AI-assisted code review."
-  - q: "What is the Bitbucket Hybrid License, and does it bring Rovo to Data Center?"
-    a: "It's a licensing and migration path, announced on Atlassian's Bitbucket blog in December 2025, that lets Data Center customers also use Bitbucket Cloud capabilities, including AI-assisted review, under one license. It does not make Rovo run against a self-hosted Data Center instance; the review still executes in Bitbucket Cloud."
-  - q: "Is there an open request to bring Rovo to Bitbucket Data Center directly?"
-    a: "Yes. Atlassian's own feature request AI-1172, 'Rovo integration with Bitbucket Data Center,' is still in the Reviewing state with an Unresolved resolution, so it has no confirmed timeline."
-  - q: "How do Data Center teams gate merges without a native AI reviewer?"
-    a: "Through branch permissions, usually combined with required builds and the pre-receive hooks Bitbucket Data Center ships (installed but disabled by default, enabled per project or repo). The merge gate is whatever branch permissions and required checks you configure, not anything the AI vendor provides."
+    a: "No. Rovo Dev Code Review supports Bitbucket Cloud and GitHub repositories, and Bitbucket Data Center ships no AI reviewer of its own. Version 10.5 does ship an MCP server that lets AI agents work with pull requests on a Data Center instance."
+  - q: "Does the Bitbucket Hybrid License bring Rovo code review to Data Center?"
+    a: "It gives existing Data Center customers access to Bitbucket Cloud under the same subscription, starting early 2027, and AI-assisted code review is one of the Cloud features it includes. Atlassian says Data Center and Cloud stay separate products, so the review runs on repositories in Bitbucket Cloud."
+  - q: "Which third-party AI reviewers document Bitbucket Data Center support?"
+    a: "CodeRabbit, Greptile, Kodus, PR-Agent and Qodo all publish Bitbucket Data Center setup docs. Greptile's is available on its enterprise tier through sales, and Kodus marks its Data Center support as alpha."
+  - q: "How do I make an AI review block a merge on Bitbucket Data Center?"
+    a: "Use a merge check that names the tool: required builds keyed on the reviewer's build key, or a Code Insights merge check keyed on its report. Minimum successful builds and comment-only reviewers can't express that rule."
 ---
 
-A self-hosted Bitbucket team asking "what AI code review can I run on our own server" gets a short answer: per the vendor's current docs, nothing native today, though Atlassian has announced a licensing path that changes that. This page is what the docs actually say, checked 2026-09-17 and re-verified 2026-10-22.
+Bitbucket Data Center has no native AI code reviewer. Atlassian's AI review, Rovo Dev Code Review, runs on Bitbucket Cloud and GitHub, so a team that keeps its repositories on a self-managed Data Center instance gets AI review from a third-party tool wired in through webhooks, the REST API and merge checks.
 
-## Native AI review is a Cloud feature
+## Rovo Dev Code Review supports Bitbucket Cloud and GitHub only
 
-Bitbucket's AI review is Rovo, specifically Rovo Dev. The feature is called "AI-assisted code review". Atlassian's Bitbucket AI page (atlassian.com/software/bitbucket/features/ai, read 2026-09-17) describes it as "get a head start on code reviews with AI that takes a first pass at your code changes."
+Atlassian's AI review is part of Rovo Dev, and [Rovo Dev Code Review supports Bitbucket Cloud and GitHub repositories](https://www.atlassian.com/software/rovo-dev/code-review). Setup happens in [Rovo Dev settings](https://support.atlassian.com/rovo/docs/activate-code-reviews-in-your-repository/), where an admin picks whether reviews run on every new pull request, on every commit, or only when the author asks. Rovo itself is [available on Cloud plans](https://www.atlassian.com/migration/rovo-connectors-data-center) of Jira, Confluence, Jira Service Management or Teamwork Collection.
 
-Rovo Dev, per the same page, "handles code planning, code generation, code reviews, and automates repetitive work at scale."
+Data Center gets a narrower slice of Rovo. The [Rovo connectors for Data Center](https://www.atlassian.com/migration/rovo-connectors-data-center) index Confluence and Jira Data Center content into a cloud Rovo knowledge base for search and chat, and Bitbucket Data Center isn't one of the connected products. The request to change that, [AI-1172, "Rovo integration with Bitbucket Data Center"](https://jira.atlassian.com/browse/AI-1172), was opened in June 2025 and still sits in Reviewing with no resolution.
 
-The scope is Cloud. The page's FAQ states: "Rovo will be available to customers with a Standard, Premium, or Enterprise Cloud plan of Bitbucket, Jira, Confluence, Jira Service Management, or Teamwork Collection." Every listed plan is Cloud. No Data Center or Server plan appears.
+The Data Center release line points the same way. [Bitbucket Data Center 10.5](https://confluence.atlassian.com/bitbucketserver/bitbucket-data-center-10-5-release-notes-1822000407.html), released on 29 September 2026, ships an MCP server that lets agents create, comment on, approve and check the merge status of pull requests on the instance. That gives an agent you bring a way into Data Center, and the review logic still comes from that agent.
 
-## What the Data Center docs do not say
+## The Bitbucket Hybrid License adds Bitbucket Cloud to a Data Center subscription
 
-A site search of the Bitbucket Server (Data Center) documentation, confluence.atlassian.com/bitbucketserver, for "AI-assisted code review" returns no matching documents (checked 2026-09-17, re-checked 2026-10-22, unchanged). There is no documented native AI code review for the self-managed edition. Per my method: absence of documentation is absence of documentation, not confirmation the feature is absent. But given Atlassian ships the Cloud feature under a Cloud-only plan scope and publishes nothing for Data Center, the practical reading is that self-managed teams handle AI review themselves.
+The [Bitbucket Hybrid License](https://www.atlassian.com/migration/bitbucket-hybrid-license) bundles Bitbucket Data Center, Bamboo Data Center and Bitbucket Cloud with Pipelines in one subscription, and existing Data Center and Server customers can move to it starting early 2027. Atlassian first announced it in its [Bitbucket 2025 year in review](https://www.atlassian.com/blog/bitbucket/the-2025-year-in-review-and-whats-coming-soon) as the path for teams with continued self-hosted needs.
 
-A direct ask for that gap is already on Atlassian's own backlog: [AI-1172, "Rovo integration with Bitbucket Data Center,"](https://jira.atlassian.com/browse/AI-1172) requests exactly this, and as of 2026-10-22 its status is "Reviewing" with an "Unresolved" resolution — a request for a feature that doesn't exist yet, still unscheduled.
+[AI-assisted code review is one of the Cloud features](https://www.atlassian.com/migration/bitbucket-hybrid-license) a team gets when it moves workloads to Bitbucket Cloud under the license. Bitbucket Data Center and Bitbucket Cloud continue as separate product experiences, and self-managed repositories are expected to get some Cloud features, with Atlassian saying more details will come later. So a repository that stays on your Data Center instance doesn't gain Rovo review from the license alone.
 
-## The third-party path
+The license also sets the timeline for staying self-managed. Existing Bitbucket Data Center licenses remain on sale until 28 March 2029, after which Data Center is sold only through the Hybrid License. For customers who don't move to the [Hybrid License](https://www.atlassian.com/migration/bitbucket-hybrid-license), Bitbucket Data Center switches to read-only after 28 March 2029 and users can no longer push code. Bitbucket Data Center itself doesn't reach end of life in 2029, which means a third-party reviewer you integrate now has a supported platform to run against.
 
-Because the vendor does not document a native reviewer for Data Center, any AI review there is a third-party integration. The two supported hook points are pull-request triggers and build pipelines. Bitbucket Data Center exposes repository hooks and branch permissions (confluence.atlassian.com/bitbucketserver/using-repository-hooks, read 2026-09-17). It also ships pre-receive hooks, installed but disabled, that admins enable per project or per repo. Those are the seams a third-party reviewer wires into.
+## Four integration points a third-party reviewer uses
 
-## A licensing path is coming, but it isn't a Data Center feature
+Every third-party reviewer on Data Center is built from the same pieces Atlassian documents for any integration: [webhooks](https://confluence.atlassian.com/bitbucketserver/manage-webhooks-938025878.html), the [REST API](https://developer.atlassian.com/server/bitbucket/rest/v1000/api-group-builds-and-deployments/), [Code Insights reports and annotations](https://developer.atlassian.com/server/bitbucket/how-tos/code-insights/) and [merge checks](https://confluence.atlassian.com/bitbucketserver/checks-for-merging-pull-requests-776640039.html). Knowing which ones a tool uses tells you when it reviews and whether its output can block a merge.
 
-Atlassian's [Bitbucket year-in-review post](https://www.atlassian.com/blog/bitbucket/the-2025-year-in-review-and-whats-coming-soon) (2025-12-17) announces a Bitbucket Hybrid License for "those with continued self-hosted needs," described as a way to keep running Bitbucket Data Center while unlocking "Bitbucket Cloud's latest AI and CI/CD capabilities... under one license." Read carefully, that is a licensing and migration mechanism, not a Data Center product update: the AI-assisted review still runs in Bitbucket Cloud, and the Hybrid License is what lets a Data Center customer's agreement also cover using it there. It does not make Rovo run against a self-hosted Data Center instance. Data Center itself remains on a fixed horizon too — Atlassian's migration guidance lists Data Center end-of-life as 2029-03-28, after which Bitbucket Data Center is sold only through the Hybrid License.
+| Integration point | What the reviewer does with it | Details that change the setup |
+| --- | --- | --- |
+| Webhooks | Receives pull request events and starts a review | Repository admins create repository webhooks, project admins create project webhooks that every repository inherits. A secret makes Bitbucket sign each request with an HMAC in the `X-Hub-Signature` header |
+| REST API | Reads the diff, posts comments, stores build statuses | A build key has to be stored once through the build status endpoint before required builds can reference it |
+| Code Insights | Publishes a pass or fail report with line annotations on the diff | Reports show only for the latest commit, hold up to 1,000 annotations by default and are deleted after 60 days |
+| Merge checks | Turns the reviewer's build status or report into a merge gate | Required builds needs a Data Center license and Bamboo 7.1+ or the Bitbucket Integration Plugin 2.0.0+ |
 
-## The binding gate is still yours
+The [event payload reference](https://confluence.atlassian.com/bitbucketserver/event-payload-938025882.html) separates `pr:opened`, `pr:modified` and `pr:from_ref_updated`, and only the last one fires when someone pushes new commits to an open pull request. A tool that doesn't subscribe to `pr:from_ref_updated` reviews a pull request once and then waits for a comment command.
 
-The merge gate on Data Center is branch permissions (Project or Repository settings), not anything the AI vendor provides. A self-hosted team enforcing "no merge without AI review" builds that rule on branch permissions, usually combined with required builds and the pre-receive hooks. How strict that pair is, and how you keep a reviewer's verdict from being only advisory, is a configuration decision Atlassian leaves to you.
+Output placement follows from the API the tool calls. A review posted as pull request comments shows up in the activity stream and satisfies no merge check. A Code Insights report shows on the pull request overview and can be named in a merge check, and a stored build status can be named in required builds. The [merge checks guide for gating an AI reviewer](https://mergerequests.dev/blog/bitbucket-data-center-merge-checks-gating-an-ai-reviewer/) walks through each option, including the build key registration step that required builds depend on.
 
-## Bottom line
+## Five third-party reviewers document Bitbucket Data Center support
 
-If your team is on Bitbucket Cloud, native AI-assisted code review exists in Rovo and is already rolled out on Standard, Premium, and Enterprise. If your team is on Data Center, the vendor documents no native option as of 2026-10-22, and the one announced path to Rovo review — the Bitbucket Hybrid License — is a licensing bridge into Cloud, not a Data Center feature, with no shipping date confirmed on Atlassian's own pages. Until that changes, the plan on Data Center is a third-party reviewer behind [a merge gate you configure](https://mergerequests.dev/blog/bitbucket-data-center-merge-checks-gating-an-ai-reviewer/). Those are two different questions and the docs only answer the first.
+CodeRabbit, Greptile, Kodus, PR-Agent and Qodo each publish a Bitbucket Data Center setup page. They differ in how they authenticate, which events start a review and how mature each integration is. The table lists them alphabetically.
+
+| Tool | How it connects to Data Center | What starts a review | Maturity and access |
+| --- | --- | --- | --- |
+| CodeRabbit | Bot user with repository write, HTTP access token, OAuth application link | New pull requests, plus mentions in comments | No maturity label. Reverse tunnel available for private instances |
+| Greptile | Bot user token and webhook | Webhook events | Enterprise tier, enabled through sales |
+| Kodus | Base URL, username and basic auth password. Webhook created automatically with Repository admin | Pull request opened, or an `@kody start-review` comment | Alpha |
+| PR-Agent | HTTP access token with `git_provider = "bitbucket_server"` | A CLI run against a pull request URL, or a signed webhook | Open source, community-maintained |
+| Qodo | Dedicated `qodo-bot` account, created by the setup wizard or by an admin | Pull request events including source branch updates, plus `/agentic_review` comments | No maturity label. Multi-tenant, single-tenant or on-premises |
+
+**CodeRabbit** documents two connection modes: a direct connection with IP addresses to allowlist, and a reverse tunnel for instances with no public endpoint. Its [Data Center page](https://docs.coderabbit.ai/platforms/bitbucket-data-center) flags one version-dependent limit: a Bitbucket version that rejects reviewer event subscriptions can't send reviewer transitions, so CodeRabbit's review state can go stale.
+
+**Greptile** lists Bitbucket Data Center on its [code providers page](https://www.greptile.com/docs/integrations/code-providers) with a bot user token and webhook, available on Greptile's enterprise tier through sales. Bitbucket Cloud works on every Greptile Cloud plan through the Greptile Forge app.
+
+**Kodus** is an open-source reviewer that can be self-hosted, and its [Bitbucket token guide](https://docs.kodus.io/en/how_to_use/code_review/general_config/bitbucket_pat) marks the Data Center toggle as alpha. On Data Center it doesn't subscribe to `pr:from_ref_updated`, so a push to an open pull request starts nothing, and someone comments `@kody start-review` to review the new commits. Its [review policy](https://docs.kodus.io/en/how_to_use/code_review/policy) limits the Kody Code Review check to GitHub App and Forgejo connections, so on Data Center the output is comments.
+
+**PR-Agent** is the open-source project Qodo donated to the community, now maintained in [its own GitHub organization](https://github.com/The-PR-Agent/pr-agent). The [Bitbucket Server and Data Center guide](https://docs.pr-agent.ai/installation/bitbucket/) covers two modes: a CLI pointed at a pull request URL, and a webhook server built from the `bitbucket_server_webhook` Docker target. The webhook server rejects any request without a valid `X-Hub-Signature`, so the secret has to be set on both sides before the first event arrives. The CLI mode is the one that fits a CI job, which is also where a build status or Code Insights report can come from. The [comparison of open-source reviewers on Bitbucket DC](https://mergerequests.dev/blog/open-source-ai-code-review-on-gitlab-azure-repos-bitbucket-dc/) goes further into self-hosting it.
+
+**Qodo** documents an [automatic setup](https://docs.qodo.ai/code-review/get-started/install/bitbucket-data-center) that creates the bot account and webhooks from admin credentials it doesn't keep. Its webhook subscribes to source branch updates and repository pushes, so new commits trigger a review. Project-level webhooks need Bitbucket 8.8 or later, and older instances need one webhook per repository.
+
+For how these tools compare on self-managed GitLab and Azure Repos as well, see the [edition coverage comparison for self-managed forges](https://mergerequests.dev/blog/ai-code-review-tools-on-self-managed-gitlab-azure-repos-and-bitbucket/).
+
+## Making an AI review block a merge is configuration you own
+
+[CodeRabbit](https://docs.coderabbit.ai/platforms/bitbucket-data-center), [Kodus](https://docs.kodus.io/en/how_to_use/code_review/policy), [PR-Agent](https://docs.pr-agent.ai/installation/bitbucket/) and [Qodo](https://docs.qodo.ai/code-review/get-started/install/bitbucket-data-center) post their Data Center reviews as pull request comments, and a comment satisfies no merge check on Data Center. To enforce "no merge without an AI review", the reviewer has to leave something a merge check can name: a stored build status for [required builds](https://confluence.atlassian.com/bitbucketserver/checks-for-merging-pull-requests-776640039.html), or a Code Insights report for the Code Insights merge check. Minimum successful builds won't do it, because any green build counts toward the number.
+
+The common way to get there is running the reviewer as a CI step, so the job's result is stored as a build status or the step publishes a Code Insights report through the REST API. PR-Agent's CLI mode can run as that step. That puts the review on your build capacity, and [the compute side of running AI review on Bitbucket DC builds](https://mergerequests.dev/blog/ai-review-compute-gitlab-runners-azure-agents-bitbucket-dc-builds/) covers how quickly that queue fills.
