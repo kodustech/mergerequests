@@ -8,7 +8,7 @@ import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
-import vercel from '@astrojs/vercel';
+import cloudflare from '@astrojs/cloudflare';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -65,9 +65,10 @@ function serializeSitemapEntry(item) {
 export default defineConfig({
   site: 'https://mergerequests.dev',
   // Static by default; only routes that opt out (export const prerender = false),
-  // like /api/posts, become Vercel serverless functions.
+  // like /api/posts, run as a Cloudflare Pages Function. Every other page is a
+  // static file served from the CDN without invoking the function.
   output: 'static',
-  adapter: vercel(),
+  adapter: cloudflare({ imageService: 'passthrough' }),
   vite: {
     plugins: [tailwindcss()]
   },
