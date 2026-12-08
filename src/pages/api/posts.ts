@@ -13,8 +13,11 @@ const PLATFORM_KEYS: readonly string[] = PLATFORMS;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BLOG_DIR = 'src/content/blog';
 
+// On Cloudflare Pages the secrets arrive as process.env (nodejs_compat in
+// wrangler.toml); in `astro dev` they come from .env through import.meta.env.
 function env(name: string): string | undefined {
-  return process.env[name] ?? (import.meta.env as Record<string, string | undefined>)[name];
+  const fromProcess = typeof process !== 'undefined' ? process.env?.[name] : undefined;
+  return fromProcess ?? (import.meta.env as Record<string, string | undefined>)[name];
 }
 
 function json(status: number, body: Record<string, unknown>) {
@@ -220,9 +223,9 @@ export const POST: APIRoute = async ({ request }) => {
   // which rebuilds the static pages). Without it we write to the local filesystem
   // (development: the dev server hot-reloads the new post immediately).
   const useGitHub = Boolean(env('GITHUB_TOKEN'));
-  if (!useGitHub && env('VERCEL')) {
-    // Serverless filesystems are ephemeral — a local write would silently vanish.
-    return json(503, { error: 'GITHUB_TOKEN is not configured; on Vercel the API can only publish by committing to the repo' });
+  if (!useGitHub && !import.meta.env.DEV) {
+    // In production there is no writable filesystem: a post can only be published by committing to the repo.
+    return json(503, { error: 'GITHUB_TOKEN is not configured; in production the API can only publish by committing to the repo' });
   }
   const outcome = useGitHub
     ? await commitToGitHub(path, mdx, slug, post.overwrite ?? false)
